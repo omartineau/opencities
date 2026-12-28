@@ -22,7 +22,9 @@ const author = (await run("gh", ["api", "user", "--jq", ".login"], at)), names =
 console.log(names.ok ? "✓ names in every language" : `! Names couldn't be read. Try again later: npm run languages -- places/${id}`);
 
 const results = await checks(root, [id], { BASE: main, ...(author.ok && { AUTHOR: author.said }) }), place = placeAt(root, id), landmarks = place.landmarks ?? [];
-let speed = null, shots = [];
+/** @type {{ ok: boolean, out: string } | undefined} */
+let speed;
+let shots = [];
 if (results[0].ok) try {
   // Speed comes first and alone, so nothing else slows it down.
   await withSite(root, id, async (site) => {

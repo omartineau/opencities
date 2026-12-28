@@ -24,6 +24,7 @@ const HOME = /\bprivate(ly owned)? (home|house|residence)\b|\bresidence of\b|\bh
 export const MARK = "train";
 const MAINTAINER = /^(OWNER|MEMBER|COLLABORATOR)$/, same = (a, b) => a?.toLowerCase() === b?.toLowerCase();
 /** What the words of "Who can merge" let a person clear: "Everything" is all of it, and "Cities and parks" only files of places. Other words give nothing, so a new kind of row clears nothing until this learns it. */
+/** @type {[RegExp, string][]} */
 const SCOPES = [[/^Everything\b/, "all"], [/^Cities and parks\b/, "places"]];
 /** The people in "Who can merge" in docs/reviewing.md, in small letters, and what they may clear. A page that can't be read names nobody. */
 export function mergersOf(page) {
@@ -185,7 +186,8 @@ export async function smallOnes({ trains = false, asks = ask } = {}) {
 }
 /** Everything about one pull request as it is now. `why` is the reason that a person has to look first, or null. With `quick` it only reads the files ahead, and doesn't ask whose checks and review those are.
  *  Only `trains` look at the mark, so nothing else ever merges a pull request because of it. `table` gives the people in "Who can merge" on the main that a train goes onto. Without it nobody has cleared anything. A mark never counts for one that takes a change back, which has rules of its own.
- *  `changed` is what joining it changes on main, from git without renames. GitHub's list leaves out where a renamed file was, so without `changed` a rename makes its files unknown. */
+ *  `changed` is what joining it changes on main, from git without renames. GitHub's list leaves out where a renamed file was, so without `changed` a rename makes its files unknown.
+ *  @returns {Promise<any>} */
 export async function readPull(number, { quick = false, trains = false, table = async () => new Map(), changed = null, main = null, cwd = ".", since = sinceRead, asks = ask, heads = openHeads } = {}) {
   const { pullRequest: pr } = await asks(`pullRequest(number: ${number}) { ${FIELDS} }`), login = pr.author?.login, commit = pr.commits.nodes[0]?.commit, list = pr.files?.nodes ?? [];
   const plain = (s) => s.replace(/\p{Cc}+/gu, " ").trim(), found = { number: pr.number, sha: pr.headRefOid, title: plain(pr.title), login, from: plain(`${pr.headRepositoryOwner?.login ?? login}/${pr.headRefName}`), files: list.map((f) => f.path), bot: pr.author?.__typename === "Bot", back: !!noteOf(pr.body ?? "") || !!pr.headRefName?.startsWith("take-back/") };
@@ -231,7 +233,8 @@ export async function backWhy(pr, cwd = process.cwd()) {
   } catch { return "it takes a change back, and git can't tell what came after it"; }
 }
 const get = async (path) => JSON.parse(await must("gh", ["api", `repos/${REPO}/${path}`]));
-/** The same, but no answer about one is only a reason for that one, so the others can go on. */
+/** The same, but no answer about one is only a reason for that one, so the others can go on.
+ *  @returns {Promise<any>} */
 export async function readOne(number, read = readPull) {
   try { return await read(number); } catch (e) { return { number, why: `GitHub couldn't say enough about it: ${e.message.split("\n").at(-1)}` }; }
 }
@@ -285,7 +288,7 @@ export async function ownReview({ number, headRefOid: sha }, read = get, unsure 
 }
 /** Asks again right before a push, because a review, a comment or a label can come in at any moment. No answer counts as a reason too. `changed` is what joining it really changes on main: only ordinary files that GitHub lists, because those are what the rules looked at.
  *  `read` gets `changed` too, so that whoever cleared it is asked about exactly those files. Those may also delete files, or make them programs, because a person looked. One that takes a change back, alone in its train, may delete one. */
-export async function still({ number, sha }, changed = [], read = (n) => readPull(n), alone = false) {
+export async function still({ number, sha }, changed = [], read = (n, _) => readPull(n), alone = false) {
   try {
     const now = await read(number, changed);
     return now.sha !== sha ? "it has just changed" : now.why ?? odd(changed, now.files, now.cleared ? "cleared" : now.back && alone && "back");
@@ -297,7 +300,11 @@ export async function twinsNow(number, sha, asks = ask) {
   const commit = (await asks(`pullRequest(number: ${number}) { commits(last: 1) { nodes { commit { oid } } } }`)).pullRequest?.commits.nodes[0]?.commit;
   return commit?.oid !== sha ? "it has just changed" : twinsFor(Number(number), sha, asks);
 }
-/** The same for a train, which also takes what a maintainer cleared. `table` reads "Who can merge" from the main that the train goes onto, `main`, in the clone `cwd`, and `changed` is what joining it changes there. */
+/** The same for a train, which also takes what a maintainer cleared. `table` reads "Who can merge" from the main that the train goes onto, `main`, in the clone `cwd`, and `changed` is what joining it changes there.
+ *  @param {number | string} number
+ *  @param {() => Promise<Map<string, string>>} table
+ *  @param {{ mode: string, path: string }[] | null} [changed]
+ *  @param {{ main?: string, cwd?: string }} [where] */
 export const forTrain = (number, table, changed = null, { main, cwd } = {}) => readPull(number, { trains: true, table, changed, main, cwd });
 
 /** Pushes only if main is still at `base`. Git alone would also go on when main moved to a version that is already inside what goes up, and then nobody would have asked about that main. It never forces: a hook compares what GitHub says main is, and GitHub refuses when it moves after that. */

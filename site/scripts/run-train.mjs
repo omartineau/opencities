@@ -131,7 +131,7 @@ async function compose(cwd) {
  *  But when the same file changed on main too, nobody has checked those two edits together, so the next train checks it.
  *  `why` asks about one car, with what joining it changes on main and "Who can merge" as it is on the main that the push goes onto, and `before`, the train up to that car, so a car that a person read waits once an earlier one changed its files.
  *  Gives the merge of each number, or null when nothing went in. */
-export async function land(cwd, train, { go = false, why = (c, changed, main, before, alone) => still(c, changed, (n, files) => forTrain(n, () => mergers(main, cwd), files, { main: before, cwd }), alone), warm = async () => {}, stops = mainStops, last = stands, tell = say } = {}) {
+export async function land(cwd, train, { go = false, why = (c, changed, main, before, alone) => still(c, changed, (n, files) => forTrain(n, () => mergers(main, cwd), files, { main: before, cwd }), alone), warm = async (_) => {}, stops = mainStops, last = stands, tell = say } = {}) {
   const first = await confirm(cwd, train);
   const list = train.cars.map((c) => `#${c.number}`).join(", "), later = (reason) => { tell(`Nothing landed: ${reason}. The next train tries again.`); return null; };
   // The files are read first, so that the questions right before the push take a moment.

@@ -21,7 +21,11 @@ export function handedOver(folder, number, sha, train = false) {
 const SECRET = /TOKEN|SECRET|PASS|CREDENTIAL|KEY|AUTH|COOKIE|SESSION|IPC_HANDLE|^GIT_CONFIG|^(GH|GITHUB|NPM_CONFIG|AWS|AZURE|GCP|GOOGLE|OPENAI|ANTHROPIC|EXA|CLOUDFLARE|CF|VERCEL|POSTHOG|SENTRY|DOCKER|HF)_/i;
 /** The settings of this computer without those, for code from a pull request. What git and gh keep in files, such as gh's own login, that code can still read. */
 export const bare = (env = process.env) => Object.fromEntries(Object.entries(env).filter(([k]) => !SECRET.test(k)));
-/** Runs a program without a shell. `out` is everything it printed, and `said` only its answer, without hints and warnings. After `timeout` milliseconds it is stopped. With `bare` it gets none of the keys and logins in the settings, for code from a pull request. `input` is what it reads. */
+/** Runs a program without a shell. `out` is everything it printed, and `said` only its answer, without hints and warnings. After `timeout` milliseconds it is stopped. With `bare` it gets none of the keys and logins in the settings, for code from a pull request. `input` is what it reads.
+ *  @param {string} command
+ *  @param {string[]} args
+ *  @param {{ cwd?: string, env?: Record<string, string>, timeout?: number, bare?: boolean, input?: string }} [options]
+ *  @returns {Promise<any>} */
 export const run = (command, args, { cwd, env, timeout, bare: strip, input } = {}) => new Promise((done) => {
   const p = spawn(command, args, { cwd, env: { ...(strip ? bare() : process.env), ...env }, stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"], timeout });
   let out = "", said = "";
@@ -33,7 +37,8 @@ export const run = (command, args, { cwd, env, timeout, bare: strip, input } = {
   p.on("error", (e) => done({ ok: false, out: e.message, said: "" }));
   p.on("close", (code) => done({ ok: code === 0, code, out: out.trim(), said: said.trim() }));
 });
-/** The same, for a command that has to work. */
+/** The same, for a command that has to work.
+ *  @param {Parameters<typeof run>} a */
 export async function must(...a) { const r = await run(...a); if (!r.ok) throw new Error(`${a[0]} ${a[1].join(" ")}\n${r.out}`); return r.said; }
 
 /** Git without its hooks, for putting a pull request's files in a folder. A hook that somebody set up can start a script from that folder, before anyone read it. */
@@ -77,7 +82,7 @@ export async function mergeOf(head, main, cwd) {
 export async function mainRemote(cwd) {
   const is = (url) => /^(?:https:\/\/(?:[^/@\s]+@)?github\.com\/|(?:ssh:\/\/)?git@github\.com[:/])([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/i.exec(url)?.[1].toLowerCase() === REPO.toLowerCase();
   const all = (await must("git", ["remote"], { cwd })).split("\n").filter(Boolean);
-  for (const name of [...all].sort((a, b) => (b === "origin") - (a === "origin"))) {
+  for (const name of [...all].sort((a, b) => +(b === "origin") - +(a === "origin"))) {
     const urls = (await Promise.all([[], ["--push"]].map((push) => must("git", ["remote", "get-url", "--all", ...push, name], { cwd })))).join("\n").split("\n");
     if (urls.every(is)) return name;
   }
@@ -172,7 +177,9 @@ export async function askGitHub(commit, cwd) {
 }
 /** Looks every 30 seconds until the checks and the deploy are over, or the time is up. After a refusal it waits a minute, because asking again at once only makes it worse. */
 export function watch(ask, { minutes = 8, sleep = wait, now = Date.now, say = console.log } = {}) {
-  let tellDeploy, told = false;
+  /** @type {(said?: any) => void} */
+  let tellDeploy;
+  let told = false;
   const found = { checks: null, deploy: null }, deploy = new Promise((r) => { tellDeploy = r; });
   const checks = (async () => {
     for (const end = now() + minutes * 60_000; ;) {
@@ -203,9 +210,13 @@ export async function checks(cwd, places, env) {
   return pool(list, async ([name, args]) => { const r = await run("npm", args, { cwd, env, bare: true }); console.log(`${r.ok ? "✓" : "✗"} ${name}`); return { name, ...r }; });
 }
 
-const free = () => new Promise((done, fail) => { const s = createServer().on("error", fail).listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => done(port)); }); });
+const free = () => new Promise((done, fail) => { const s = createServer().on("error", fail).listen(0, "127.0.0.1", () => { const { port } = /** @type {import("node:net").AddressInfo} */ (s.address()); s.close(() => done(port)); }); });
 const has = async (site, place) => { try { const r = await fetch(`${site}/places/${place}/place.json`, { signal: AbortSignal.timeout(5000) }); return r.ok ? await r.json() : null; } catch { return null; } };
-/** Starts the site for as long as `use` needs it, on a port nobody has. */
+/** Starts the site for as long as `use` needs it, on a port nobody has.
+ *  @param {string} cwd
+ *  @param {string} place
+ *  @param {(site: string) => any} use
+ *  @param {{ reuse?: string }} [options] */
 export async function withSite(cwd, place, use, { reuse } = {}) {
   if (reuse && (await has(reuse, place))) { console.log(`Using the site that is already running at ${reuse}. If you changed the place since, start it again first.`); return use(reuse); }
   console.log("Starting the site...");

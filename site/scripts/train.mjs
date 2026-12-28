@@ -46,7 +46,10 @@ export async function joinsAs(cwd, base, number) {
   return { sha, changed: r.ok && SHA.test(tree) ? await changes(cwd, base, tree) : null };
 }
 
-/** Why what a pull request really changes isn't what the rules looked at, or null: only ordinary files that GitHub lists for it. One that a person `cleared` may also delete files, or make them programs, because they looked. A pull request that takes a change `back` may only delete one, because taking back a merge that added a file deletes it. */
+/** Why what a pull request really changes isn't what the rules looked at, or null: only ordinary files that GitHub lists for it. One that a person `cleared` may also delete files, or make them programs, because they looked. A pull request that takes a change `back` may only delete one, because taking back a merge that added a file deletes it.
+ *  @param {{ mode: string, path: string }[]} changed
+ *  @param {string[]} files
+ *  @param {string | false} [how] */
 export function odd(changed, files, how = false) {
   const plain = how === "cleared" ? /^(100644|100755|000000)$/ : how === "back" ? /^(100644|000000)$/ : /^100644$/, c = changed.find((x) => !plain.test(x.mode) || !files.includes(x.path));
   return c ? `it would also change ${c.path}, which isn't among its files` : null;
@@ -180,7 +183,7 @@ export function nextTrain(ready, history, now = Date.now()) {
   const last = new Map(left.map((p) => [keyOf(p), history.find((t) => t.cars.includes(keyOf(p)))]));
   const suspect = (p) => { const t = last.get(keyOf(p)); return Boolean(t && t.result !== "passed"); };
   // Those that passed but didn't land go after the ones that haven't had a train yet, so ten that keep missing it never hold up the rest.
-  const fresh = left.filter((p) => !suspect(p)).sort((a, b) => Boolean(last.get(keyOf(a))) - Boolean(last.get(keyOf(b)))), suspects = left.filter(suspect);
+  const fresh = left.filter((p) => !suspect(p)).sort((a, b) => +Boolean(last.get(keyOf(a))) - +Boolean(last.get(keyOf(b)))), suspects = left.filter(suspect);
   // They take turns, so neither waits for the other forever. The last train was a second try when one in it had gone wrong before that.
   const again = history[0]?.cars.some((k) => { const before = history.slice(1).find((t) => t.cars.includes(k)); return before && before.result !== "passed"; });
   const turn = suspects.length && (!fresh.length || (!again && suspects.some((p) => !history[0]?.cars.includes(keyOf(p)))));

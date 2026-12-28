@@ -50,7 +50,7 @@ export async function move(cwd, sha) {
 }
 export const api = async (path, ...more) => JSON.parse(await must("gh", ["api", `repos/${REPO}/${path}`, ...more]));
 /** Every page of a list, until `enough` says stop. When there is more than can be read it gives null, or what it has read with `part`. */
-export async function pages(read, enough = () => false, { most = 10, part = false } = {}) {
+export async function pages(read, enough = (_) => false, { most = 10, part = false } = {}) {
   const all = [];
   for (let page = 1; page <= most; page++) {
     const some = await read(page);

@@ -28,7 +28,7 @@ Show me the result before you open a pull request.
 
 Every new place follows [the same rules](AGENTS.md#the-rules-for-every-new-place): it has a real position on Earth, stays light and fast, lines up with its neighbors, and lists its five best-known landmarks, which become a tour on the site. That is how all the cities can one day join into [one map of the Earth](docs/shared-map.md).
 
-Six principles guide what goes in: [openness, working and breaking nothing, speed, staying true to the real place, simplicity and delight](CONTRIBUTING.md#our-six-principles).
+Six principles guide what goes in: [openness, working and breaking nothing, speed, staying true to the real place, simplicity and delight](CONTRIBUTING.md#our-six-principles). Our [vision and four priorities](docs/vision.md) say why we build it and what comes first.
 
 Or click any building on [opencities.dev](https://opencities.dev) to get a prompt for that building.
 

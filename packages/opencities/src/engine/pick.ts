@@ -107,6 +107,21 @@ export const holds = (ring: THREE.Vector2[], x: number, y: number) => ring.reduc
 /** How far a spot on the ground is from an outline, in meters, and 0 inside it. */
 export const apart = (ring: { x: number; y: number }[], x: number, y: number) => holds(ring as THREE.Vector2[], x, y) ? 0 : Math.min(...ring.map((a, i) => { const b = ring[(i + 1) % ring.length], dx = b.x - a.x, dy = b.y - a.y, k = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(a.x + dx * k - x, a.y + dy * k - y); }));
 
+/** How near its walls someone can go into a building, in meters. */
+export const BESIDE = 25;
+/** The closest building that someone on the street can go into, from any side. Near its door counts too, also while its walls are still loading. */
+export function beside<T extends { id: string; reach: number }>(buildings: T[], doorOf: (b: T) => [x: number, y: number], solids: () => Solid[], x: number, y: number): T | null {
+  let best: T | null = null, near = Infinity;
+  for (const b of buildings) {
+    const [dx, dy] = doorOf(b), door = Math.hypot(dx - x, dy - y);
+    // Far from the door is far from the building, so nothing else has to be looked at.
+    if (door > 500) continue;
+    const wall = solids().reduce((m, s) => (s.id === b.id ? Math.min(m, apart(s.ring, x, y)) : m), Infinity), far = Math.min(wall, door);
+    if ((wall < BESIDE || door < b.reach) && far < near) [near, best] = [far, b];
+  }
+  return best;
+}
+
 /** The first building a ray meets. With the ground, a building behind a hill doesn't count. */
 export function pick(ray: THREE.Ray, solids: Solid[], ground?: Ground): Solid | null {
   let best: Solid | null = null, near = Infinity;

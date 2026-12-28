@@ -402,8 +402,8 @@ An inside is reviewed like the outside, under the [six principles](#our-six-prin
 
 **Walk in,** on a computer, and on a phone if you can:
 
-- [ ] **Go inside** shows at the real door, the room appears within a few seconds, and walking stays smooth
-- [ ] Walls and columns stop people, all three views work, day and night, and **Go outside** brings them back to the door
+- [ ] **Go inside** shows on every side of the building, the room appears within a few seconds, and walking stays smooth
+- [ ] Walls and columns stop people, all three views work, day and night, and **Go outside** brings them back to where they went in
 - [ ] It looks like the real room, with nothing plainly wrong
 
 **Ask William** when the building's ownership, history or use is disputed or politically sensitive, when a place of worship or memorial may not welcome this, or when you aren't sure about a right or a source.

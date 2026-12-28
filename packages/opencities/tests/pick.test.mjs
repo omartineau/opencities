@@ -3,7 +3,7 @@ import test from "node:test";
 import * as THREE from "three";
 import { siteModel } from "../src/builder/site-model.mjs";
 import { groundOf } from "../src/engine/hills.ts";
-import { apart, blocksOf, pick, seenOf, solidsOf, wallsInSteps } from "../src/engine/pick.ts";
+import { apart, beside, blocksOf, pick, seenOf, solidsOf, wallsInSteps } from "../src/engine/pick.ts";
 import { cut, listed } from "../src/engine/squares.ts";
 
 const tower = (id, x, z, high) => ({ id, low: 0, high, ring: [[-5, -5], [5, -5], [5, 5], [-5, 5]].map(([a, b]) => new THREE.Vector2(x + a, -z + b)), box: new THREE.Box3(new THREE.Vector3(x - 5, 0, z - 5), new THREE.Vector3(x + 5, high, z + 5)) });
@@ -12,6 +12,15 @@ const north = (up = 0) => new THREE.Ray(new THREE.Vector3(0, 2, 0), new THREE.Ve
 test("finds the building in front, also from the street", () => {
   assert.equal(pick(north(), [tower("far", 0, -100, 80), tower("near", 0, -40, 30)]).id, "near");
   assert.equal(pick(north(0.6), [tower("far", 0, -100, 80), tower("near", 0, -40, 10)]).id, "far");
+});
+test("someone can go into a building from any side, but only into one with an inside", () => {
+  const solids = () => [tower("hall", 0, 0, 30), tower("shop", 60, 0, 30)], hall = { id: "hall", reach: 10, door: [0, -5] }, at = (x, y, list = [hall]) => beside(list, (b) => b.door, solids, x, y)?.id;
+  for (const [x, y] of [[0, -20], [0, 29], [29, 0], [-29, 0], [0, 0]]) assert.equal(at(x, y), "hall", `${x}, ${y}`);
+  for (const [x, y] of [[0, 31], [60, 8], [600, 0]]) assert.equal(at(x, y), undefined, `${x}, ${y}`);
+  // Between two, the closer one, whichever is listed first.
+  assert.equal(at(40, 0, [hall, { id: "shop", reach: 10, door: [60, -5] }]), "shop");
+  // Its door is enough while the walls are loading.
+  assert.equal(beside([hall], (b) => b.door, () => [], 0, -12)?.id, "hall");
 });
 test("a building behind a hill can't be chosen", () => {
   const far = [tower("far", 0, -200, 80)], hill = (_, z) => (z < -80 && z > -120 ? 40 : 0);

@@ -11,6 +11,8 @@ Before you add a place, or change how places are made, read [BUILDING.md](BUILDI
 
 Every change follows [six principles](CONTRIBUTING.md#our-six-principles): openness, working and breaking nothing, speed, staying true to the real place, simplicity and delight, in that order. When you have a question that no rule here answers, try them first. Ask the person you are helping, or the maintainers, only if it is still unclear.
 
+[docs/vision.md](docs/vision.md) has the project's vision, mission and four priorities, which say where the effort goes first.
+
 Three rules come first:
 
 - **You build the shape, and the site tells the story.** It looks facts up with Exa, a search service, when someone opens a building. You don't need an Exa account, and you never fill in facts ahead of time. See "What a building's page says".

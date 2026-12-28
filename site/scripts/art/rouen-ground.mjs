@@ -15,7 +15,9 @@ const read = (file) => JSON.parse(readFileSync(new URL(file, folder), "utf8"));
 const { center } = read("place.json"), scene = read("scene.json"), { hills } = scene;
 const facts = roadFactsOf(read("road-facts.json"), scene);
 if (!facts) throw Error("Run npm run roads -- places/fr/rouen before refining the quays");
-const { half, across, low } = hills, cell = 2 * half / (across - 1), N = 7;
+// A 1.6 m step leaves room for a slope between the lower lanes and
+// the parallel upper roads at Quai du Havre, less than 8 m apart.
+const { half, across, low } = hills, cell = 2 * half / (across - 1), N = 10;
 const { round, floor, ceil, hypot, min, max } = Math, map = project(center);
 
 // One metre pixels of bare ground. The surface scan also sees the trees and
@@ -105,23 +107,18 @@ const walls = quays.flatMap(([, , , side, lines]) => lines.flatMap((line) =>
 // bare-earth grid includes short strips of the level above, across both
 // lanes. Follow the open parts of each cutting through those gaps. Each
 // row gives the half-width then east, north and metres above map zero
-// along the centre. The two approaches at Corneille each span a pair of
-// single-lane ways, so their profiles follow the divider.
+// along the centre. The last flag blends the edges at Quai du Havre.
+// The two approaches at Corneille each span a pair of single-lane
+// ways, so their profiles follow the divider.
 const cuttings = [
-  [3.5, [[-724,-26.4,5], [-681,-46.3,3.2], [-669,-51.8,2.8]]],
-  [3.1, [[-641,-62.9,3], [-610,-75.3,3.2], [-590,-83.4,3.5], [-570,-91.4,4.5],
-         [-553,-98.3,4.9], [-543,-102.3,4.8], [-520,-111.5,4.1], [-511,-115.2,4]]],
+  [5, [[-724,-26.4,5], [-681,-46.3,3.2], [-668,-52.3,2.8]], true],
+  [5, [[-640,-63.3,3], [-610,-75.3,3.2], [-590,-83.4,3.5], [-570,-91.4,4.5],
+       [-553,-98.3,4.9], [-543,-102.3,4.8], [-520,-111.5,4.1], [-511,-115.2,4]], true],
   [5.1, [[-9,-302,9.3], [7,-307,9.2], [21,-311.4,8.6], [36,-316.1,7.7], [58,-323.1,6]]],
   [5.1, [[104,-337.8,6], [114,-341,6.5], [130,-346.1,7.8], [145,-350.7,8.7], [161,-355.9,9.2], [176,-360.8,9.3]]],
 ];
 function at(k, i, j) {
   const x = (k % across + i / N) * cell - half, y = half - (floor(k / across) + j / N) * cell;
-  for (const [radius, line] of cuttings) {
-    if (x <= line[0][0] || x > line.at(-1)[0]) continue;
-    const end = line.findIndex(([a]) => a >= x);
-    const [a, b, h] = line[end - 1], [c, d, v] = line[end], t = (x - a) / (c - a);
-    if (Math.abs(y - (b + (d - b) * t)) < radius) return round((h + (v - h) * t) * 10);
-  }
   let gap = 5.7, e = x, n = y;
   for (const s of streets.get(k) ?? []) {
     const t = max(0, min(1, ((x - s.x) * s.dx + (y - s.y) * s.dy) / s.length));
@@ -129,6 +126,21 @@ function at(k, i, j) {
     if (distance < gap) { gap = distance; e = a; n = b; }
   }
   const level = survey(e, n);
+  for (const [radius, line, blend] of cuttings) {
+    if (x <= line[0][0] || x > line.at(-1)[0]) continue;
+    const end = line.findIndex(([a]) => a >= x);
+    const [a, b, h] = line[end - 1], [c, d, v] = line[end], t = (x - a) / (c - a);
+    const distance = Math.abs(y - (b + (d - b) * t));
+    if (distance >= radius) continue;
+    const lower = (h + (v - h) * t) * 10;
+    if (!blend) return round(lower);
+    // At Quai du Havre the upper streets converge on the cutting. Blend
+    // over a metre midway between the nearest upper and lower axes.
+    // Compare perpendicular distances, since both streets run diagonally.
+    const offset = distance / hypot(1, (d - b) / (c - a));
+    const weight = max(0, min(1, (1 + gap - offset) / 2));
+    return round(level + weight * (lower - level));
+  }
   for (const w of walls) {
     if (x < w.x || x > w.a) continue;
     const t = (x - w.x) / (w.a - w.x), grade = w.y + (w.b - w.y) * t - w.side * 0.8;
@@ -182,6 +194,23 @@ for (const [x, n, ngf] of [
   [452, -465, 11.0], // Avenue Aristide Briand
 ]) {
   if (Math.abs(elevation([x * 2, n * 2]) + low - ngf) > 0.5) throw Error("Check quay height at " + [x, n]);
+}
+// A clear centre can still hide a ridge in either lane. Check the packed
+// triangles at 2 m on both sides along the mapped roads at Quai du Havre.
+for (const [x, y, a, b] of [
+  [-721.5, -27.5, -670.5, -51], [-638, -64, -514, -114], // lower road
+  [-641, -55, -484.5, -116.5], [-641, -75.5, -502.5, -126.5], // upper roads
+  [-703.5, -28, -655, -49], [-685.5, -59, -648, -73], // west of the tunnel
+]) {
+  const dx = a - x, dy = b - y, length = hypot(dx, dy), count = ceil(length * 10);
+  for (let i = 0; i <= count; i++) {
+    const e = x + dx * i / count, n = y + dy * i / count;
+    const middle = elevation([2 * e, 2 * n]);
+    for (const side of [-2, 2]) {
+      const edge = elevation([2 * (e - side * dy / length), 2 * (n + side * dx / length)]);
+      if (Math.abs(edge - middle) > 0.5) throw Error("Check lane at " + [e, n, side]);
+    }
+  }
 }
 const models = readdirSync(new URL("models/", folder)).filter((f) => f.endsWith(".json"));
 const placed = models.reduce((s, f) => addToScene(s, read("models/" + f), center), scene);

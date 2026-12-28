@@ -14,7 +14,7 @@ import { type Framed, framedOn } from "./summit.ts";
 import type { Part } from "./parts.ts";
 import { applyEdits, type Business, type Edits, type Facts, flatten, howKnown, type Landmark, type Place, type Sight } from "./data.ts";
 import type { Time } from "./light.ts";
-import { apart, blocksOf, holds, pick, seenOf, shell, type Solid, solidsOf, wallsInSteps } from "./pick.ts";
+import { apart, beside, blocksOf, holds, pick, seenOf, shell, type Solid, solidsOf, wallsInSteps } from "./pick.ts";
 import { prepare as prepareFor } from "./prepare.ts";
 import { type Car, drivesLeft } from "./traffic.ts";
 import { tilesOf } from "./house-roofs.ts";
@@ -1667,11 +1667,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     },
     /** The person roaming here, if there is one. */
     walker: () => person,
-    /** The building whose door the person is near, if it can be gone into. */
+    /** The building the person is close to, on any side, if it can be gone into. */
     door() {
       if (!person || inside || worn || gone()) return null;
       const { x, z } = person.at;
-      return place.interiors?.find((d) => { const [e, n] = flat(d.door); return Math.hypot(e / 2 - x, -n / 2 - z) < d.reach; }) ?? null;
+      return beside(place.interiors ?? [], (b) => { const [e, n] = flat(b.door); return [e / 2, n / 2]; }, () => (streaming ? streetSolids(x, z) : walls()), x, -z);
     },
     /** Takes the person inside a building. It gives null when they left the street, or came out again, before it had loaded. */
     async enter(building: string, folderOfPeople: string, avatar: string) {

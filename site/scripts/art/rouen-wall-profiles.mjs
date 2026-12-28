@@ -1,7 +1,11 @@
 // East, north at the break in the slope, height on its upper lip above map
 // zero (1.1 m NGF). Profiles from IGN LiDAR HD at intervals of about 20 m.
-// Set the face back where the lower road pinches against the wall. Stop
-// before the bridge approaches, ramps and the trench at Boieldieu.
+// The one-metre survey records the break at the top. The terrain triangles
+// span another 2.28 m. Cover their slope without moving either carriageway.
+// The closest road centre stays at least four metres from the masonry.
+export const riverEdge = 2.45;
+
+// Stop before the bridge approaches, ramps and the trench at Boieldieu.
 export const quays = [
   ["havre", "Quai du Havre", 67427681, 1, [
     [[-624,-86.8,6.7],[-603,-95.3,7.1],[-582,-104.2,7.4],[-561,-113,7.8],[-541,-121,8.2],[-520,-129,8.4],[-499,-139,9.2],[-478,-146,10.3]],

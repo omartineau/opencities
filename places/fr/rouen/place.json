@@ -219,7 +219,7 @@
       "name": "IGN, LiDAR HD",
       "license": "Licence Ouverte 2.0",
       "url": "https://www.data.gouv.fr/datasets/mnt-lidar-hd",
-      "used": "Ground heights and profiles of the upper and lower Seine quays"
+      "used": "Ground heights, profiles of the upper and lower Seine quays, reference levels for pitched roofs and tree heights"
     },
     {
       "name": "IGN, BD TOPO",
@@ -231,7 +231,7 @@
       "name": "IGN, BD ORTHO",
       "license": "Licence Ouverte 2.0",
       "url": "https://geoservices.ign.fr/bdortho",
-      "used": "Aerial photos, roof layouts and tree positions in parks"
+      "used": "Aerial photos, roof layouts and colours, tree positions in parks and infrared checks of tree crowns"
     },
     {
       "name": "IGN, LiDAR HD 0561-6929",
@@ -243,7 +243,7 @@
       "name": "IGN, LiDAR HD",
       "license": "Licence Ouverte 2.0",
       "url": "https://www.data.gouv.fr/datasets/mns-lidar-hd",
-      "used": "Roof profiles of churches, civic buildings, the donjon, the Aître Saint-Maclou, old town houses, warehouses and Docks 76, heights of Bonsecours and the Archives tower, profiles of the seven Seine crossings and street level over the Martainville rail tunnel"
+      "used": "Tree heights and roof profiles of 127 ordinary houses, churches, civic buildings, the donjon, the Aître Saint-Maclou, old town houses, warehouses and Docks 76, heights of Bonsecours and the Archives tower, profiles of the seven Seine crossings and street level over the Martainville rail tunnel"
     },
     {
       "name": "IGN, LiDAR HD 0561-6930",

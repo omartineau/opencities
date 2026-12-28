@@ -93,8 +93,8 @@ for (const [index, [w, ...points]] of scene.roads.entries()) {
     }
   }
 }
-// A triangle that straddles the wall would stick out of its face, leaving a
-// jagged edge at the foot of the wall. Put the slope inside the masonry.
+// The change of grade sits inside the masonry. Keep this line distinct
+// from the outer face, which covers the interpolated terrain triangles.
 // Leave room for traffic on the upper road where the two levels pinch.
 const walls = quays.flatMap(([, , , side, lines]) => lines.flatMap((line) =>
   line.slice(1).map(([a, b, v], i) => {
@@ -131,12 +131,12 @@ function at(k, i, j) {
   const level = survey(e, n);
   for (const w of walls) {
     if (x < w.x || x > w.a) continue;
-    const t = (x - w.x) / (w.a - w.x), face = w.y + (w.b - w.y) * t - w.side * 0.8;
-    const depth = (y - face) * w.side;
+    const t = (x - w.x) / (w.a - w.x), grade = w.y + (w.b - w.y) * t - w.side * 0.8;
+    const depth = (y - grade) * w.side;
     if (depth < -4 || depth > 5) continue;
     const lip = w.h + (w.v - w.h) * t;
     if (depth < 2.3 && !(gap < 5.5 && level > (lip - 1) * 10)) {
-      return min(level, survey(x, face - w.side * 5));
+      return min(level, survey(x, grade - w.side * 5));
     }
     return min(level, round(lip * 10) - 3);
   }

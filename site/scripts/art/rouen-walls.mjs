@@ -6,7 +6,7 @@ import { project } from "../../../packages/opencities/src/builder/geo.mjs";
 import { addLandmark } from "../../../packages/opencities/src/builder/landmark.mjs";
 import { shape, glb } from "./tools.mjs";
 import { portable } from "./rouen.mjs";
-import { quays } from "./rouen-wall-profiles.mjs";
+import { quays, riverEdge } from "./rouen-wall-profiles.mjs";
 
 const folder = "places/fr/rouen", read = (file) => JSON.parse(readFileSync(folder + "/" + file));
 const map = project(read("place.json").center), { hills } = read("scene.json"), ground = groundFrom(hills);
@@ -18,8 +18,9 @@ function retainingWall(lines, side, east, north, foot, plain) {
     // At each profile put a vertical face over the steepest part of the
     // terrain and return the pavement into the ground on the uphill side.
     const sections = line.map(([x, n, h]) => {
-      const point = (inland, up) => [x - east, h + up - foot, north - n + side * (0.8 - inland)];
-      return { toe: point(0, 3.1 - h), lip: point(0, 0), back: point(5, -0.25), heel: point(5, 3.1 - h), point };
+      const point = (inland, up) => [x - east, h + up - foot, north - n + side * (riverEdge - inland)];
+      const width = riverEdge + 4.2;
+      return { toe: point(0, 3.1 - h), lip: point(0, 0), back: point(width, -0.25), heel: point(width, 3.1 - h), point };
     });
     const face = (m, ...points) => g.quad(m, ...(side > 0 ? points : points.reverse()));
     const start = sections[0], end = sections.at(-1);

@@ -37,3 +37,13 @@
 
 - **Check the railways against the decks.** Rive-Droite has four platforms below the road and car park. Cut only the open stretches, otherwise the street or station entrance sinks. Keep the track elevation low into the tunnels. At Eauplet and Jeanne d’Arc use the model’s own deck samples and lateral offsets for the train paths. Stop the automatic ballast where the model takes over.
 - **Anchor floating landings out in the water.** A point on a gangway samples the sloping bank. Check that the model origin reads the same height as the river before laying out the deck and boats.
+
+## Ground lighting study
+
+The [Open3DWorld method](https://github.com/Open3DWorld/methode) inspired this experiment. In place.json, skyHalf gives the distance in metres from the map centre to the edge of the sky image. In Rouen this is 640 m. Removing the field disables the calculation.
+
+- `npm run prepare-data -w site` calculates the visible sky above the streets within a 1,280 m square centred on the cathedral. It projects the terrain and building meshes into a one-metre grid and checks 32 directions from one metre above the ground. The effect on daylight is an approximation. The generated WebP lives with the versioned map squares. Trees keep their own shadows.
+
+## Comparing the same views
+
+After preparing Rouen, Paris and London, copy `site/scripts/art/rouen-audit.html` to `site/public/` and open `/rouen-audit.html` in a visible browser. For a comparison save the previous site's `opencities.js`, `viewer/` and `places/` under `site/public/avant/` before preparing the new version. Open `/rouen-audit.html?compare=1` and start the check. Keep the window the same size until it finishes. A walk normally starts beside a street, so a change to the sidewalk can move the camera. The check pins the walker to a fixed location. It flags large differences for inspection. Look at the smaller ones too, especially along the quay wall.

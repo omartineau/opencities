@@ -19,7 +19,7 @@ import { onFloor } from "./engine/room.ts";
 import { fingerprint } from "./engine/road-facts.ts";
 import { KINDS as PLANTS, LIMITS as SIZES, unpack } from "./engine/garden-kinds.mjs";
 import { STYLES } from "./engine/styles.ts";
-import { checkStyle, checkStyleName } from "./look.mjs";
+import { checkStyle, checkStyleName, validSkyHalf } from "./look.mjs";
 import { KINDS as BOXES, postOf } from "./engine/postbox-kinds.mjs";
 import { CLOSED } from "./sources.mjs";
 import { adviseOn, allChangedSince, baseOf, before, changedSince, checkContribution, citesWiki, OWNERS, placesTouched } from "./changed.mjs";
@@ -678,6 +678,7 @@ export function checkPlace(folder) {
   if (ownStyle) try { for (const m of checkStyle(read("style.json"))) say("style.json", m); } catch (e) { say("style.json", e.message); }
   for (const m of checkStyleName(place, ownStyle, Object.keys(STYLES), placeFolders().filter((f) => existsSync(join(f, "place.json")) && JSON.parse(readFileSync(join(f, "place.json"), "utf8")).style === place.style))) say("place.json", m);
   if (!["city", "park"].includes(place.kind)) say("place.json", "\"kind\" must be city or park");
+  if (place.skyHalf !== undefined && !validSkyHalf(place.skyHalf)) say("place.json", '"skyHalf" must be a whole number of meters from 1 to 640');
   if (place.blossoms) for (const m of checkBlossoms(place.blossoms)) say("place.json", m);
   if (place.named) for (const m of checkNamed(place.named)) say("place.json", m);
   if (!spot(place.center)) say("place.json", "\"center\" must be [latitude, longitude]");

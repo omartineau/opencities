@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rouen · Comparaison des vues</title>
+<style>
+*{box-sizing:border-box}body{max-width:1240px;margin:auto;padding:20px;font:16px/1.5 system-ui;color:#162f39;background:#faf9f5}
+h1,h2{font-family:Georgia,serif;font-weight:500;line-height:1.15;margin:12px 0}h1{font-size:clamp(28px,5vw,46px)}
+header,footer,.pair{display:flex;align-items:center;justify-content:space-between;gap:12px}header,footer{flex-wrap:wrap}
+a{color:#00655f}button{background:#005e59;color:white;border:0;border-radius:6px;padding:10px 20px;font:inherit;cursor:pointer}
+button:disabled{opacity:.55}section{border-top:1px solid #ccd4d0;padding:16px 0}figure{margin:0;flex:1}
+img{display:block;width:100%;margin-top:5px;border-radius:6px}figcaption,footer,small{font-size:14px}
+#map:not(:empty){position:relative;width:min(100%,880px);aspect-ratio:16/9;margin:auto}#status{font-weight:600}
+.bad{color:#a33619}footer{margin:12px 0} @media(max-width:660px){.pair{display:block}figure{margin-bottom:12px}}
+</style>
+<header><h1>Rouen · Comparaison des vues</h1><a href="/rouen/fr">Explorer la carte</a></header>
+<p>Chaque vue utilise la même caméra pour les deux versions. Le contrôle détecte les images vides, les erreurs de rendu et les changements importants. Une différence peut aussi venir des arbres, de la circulation ou de la météo.</p>
+<header><button id="run">Lancer les contrôles</button><span id="status" role="status"></span></header>
+<div id="map"></div>
+<footer>Carte · <a href="https://opencities.dev">OpenCities</a> © <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>. © IGN, BD TOPO, BD ORTHO et LiDAR HD. Crédits détaillés sous chaque vue.</footer>
+<main></main>
+<script type="module">
+// Copy this file to site/public after preparing the map. For comparisons,
+// keep the previous opencities.js, viewer/ and places/ under public/avant/.
+// Run in a visible tab. Only one map is mounted at any time.
+const tests = [
+  ["fr/rouen", "Toits du centre", { at: [49.43872, 1.091935], facing: 55, rise: .76, distance: 105 }],
+  ["fr/rouen", "Arbres du square Verdrel", { at: [49.445, 1.0928], facing: 68, rise: .45, distance: 210 }],
+  ["fr/rouen", "Parvis de la cathédrale", { at: [49.44057, 1.09386], facing: 116 }, true],
+  ["fr/rouen", "Rue de la Croix de Fer", { at: [49.4412998, 1.0953883], facing: 208 }, true],
+  ["fr/rouen", "Voie sur berge au quai de Paris", { at: [49.43677, 1.09745], facing: 107 }, true],
+  ["fr/paris", "Paris", null],
+  ["gb/london", "Londres", null],
+];
+const map = document.querySelector("#map"), board = document.querySelector("main");
+const run = document.querySelector("#run"), status = document.querySelector("#status");
+const frame = () => new Promise(requestAnimationFrame);
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const errors = [];
+const report = console.error;
+console.error = (...args) => { if (run.disabled) errors.push(args.join(" ")); report(...args); };
+window.addEventListener("error", event => errors.push(event.message));
+window.addEventListener("unhandledrejection", event => errors.push(String(event.reason)));
+
+async function capture(view, pose, walk) {
+  if (walk) {
+    await view.roadFacts();
+    // Pin the person to the same ground position even if a sidewalk moved.
+    // The viewer's shared-position mode uses radians and holds at ground
+    // level when the requested altitude is below the local terrain.
+    const where = { y: 0, facing: -pose.facing * Math.PI / 180 };
+    const person = await view.explore("/avatars", "a", pose.at, pose.facing, undefined, where);
+    if (!person) throw Error("Mode à pied indisponible");
+  } else if (pose) view.setCamera(pose);
+  await wait(walk ? 3000 : 1800);
+  await frame();
+  await frame();
+  const canvas = map.querySelector("canvas");
+  const photo = document.createElement("canvas");
+  photo.width = 1200;
+  photo.height = Math.round(photo.width * canvas.height / canvas.width);
+  const ctx = photo.getContext("2d", { willReadFrequently: true });
+  // WebGL can discard pixels after compositing. Read during a drawn frame.
+  for (let attempt = 0; attempt < 20; attempt++) {
+    await frame();
+    ctx.drawImage(canvas, 0, 0, photo.width, photo.height);
+    if (ctx.getImageData(10, 10, 1, 1).data[3]) break;
+  }
+  if (walk) view.leave();
+  const pixels = ctx.getImageData(0, 0, photo.width, photo.height).data;
+  let sum = 0, square = 0;
+  const light = new Uint8Array(pixels.length / 4);
+  for (let i = 0; i < pixels.length; i += 4) {
+    const y = light[i / 4] = Math.round(.30 * pixels[i] + .59 * pixels[i + 1] + .11 * pixels[i + 2]);
+    sum += y; square += y * y;
+  }
+  if (square / light.length - (sum / light.length) ** 2 < 16) throw Error("Image vide ou uniforme");
+  return { light, url: photo.toDataURL("image/jpeg", .91) };
+}
+
+async function audit() {
+  run.disabled = true;
+  board.replaceChildren();
+  status.className = "";
+  errors.length = 0;
+  let review = 0;
+  const compare = new URLSearchParams(location.search).has("compare");
+  const pictures = [];
+  for (const prefix of compare ? ["/avant", ""] : [""]) {
+    const { mountCity } = await import(prefix + "/opencities.js?audit=" + Date.now());
+    for (const place of new Set(tests.map(t => t[0]))) {
+      let remove;
+      try {
+        const version = prefix ? "Avant" : "Après";
+        status.textContent = version + " · " + place.split("/")[1];
+        const start = performance.now();
+        const city = await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(Error("Chargement trop long")), 90000);
+          remove = mountCity(map, { place, base: prefix + "/places",
+            onReady(city) { clearTimeout(timer); resolve(city); },
+            onError(error) { clearTimeout(timer); reject(error); },
+            onTileError: failed => { if (failed) errors.push("Géométrie incomplète"); } });
+        });
+        const opening = performance.now() - start;
+        let timer;
+        try {
+          await Promise.race([
+            city.complete(),
+            new Promise((_, reject) => {
+              timer = setTimeout(() => reject(Error("Chargement des bâtiments trop long")), 90000);
+            }),
+          ]);
+        } finally { clearTimeout(timer); }
+        console.info(version, place, "Ouverture (ms)", Math.round(opening), "Chargement complet (ms)", Math.round(performance.now() - start));
+        // complete() waits for the buildings. Give the trees and the aerial
+        // image their own time to appear before the first close-up.
+        await wait(3500);
+        const credit = map.querySelector("a")?.parentElement.textContent || "";
+        for (const [i, [id, name, pose, walk]] of tests.entries()) {
+          if (place !== id) continue;
+          status.textContent = version + " · " + name;
+          const { light, url } = await capture(city, pose, walk);
+          if (!pictures[i]) {
+            const section = document.createElement("section");
+            section.innerHTML = "<h2></h2><div class='pair'></div><small></small>";
+            section.querySelector("h2").textContent = name;
+            section.querySelector("small").textContent = credit;
+            board.append(section);
+            pictures[i] = { section, light };
+          } else {
+            const reference = pictures[i].light;
+            if (reference.length !== light.length) throw Error("Taille de la fenêtre modifiée");
+            let changed = 0;
+            for (let k = 0; k < light.length; k++) if (Math.abs(light[k] - reference[k]) > 32) changed++;
+            const share = changed / light.length, label = document.createElement("p");
+            if (share > .15) { review++; label.className = "bad"; }
+            label.textContent = (share > .15 ? "À vérifier · " : "") + (100 * share).toFixed(1).replace(".", ",") + " % des pixels ont changé de plus de 32 niveaux de gris sur 255.";
+            pictures[i].section.append(label);
+          }
+          const figure = document.createElement("figure");
+          figure.innerHTML = "<figcaption></figcaption><img>";
+          figure.querySelector("figcaption").textContent = version;
+          Object.assign(figure.querySelector("img"), { src: url, alt: name + " · " + version });
+          pictures[i].section.querySelector(".pair").append(figure);
+        }
+      } finally { remove?.(); map.replaceChildren(); }
+    }
+  }
+  if (errors.length) throw Error(errors.join(" · "));
+  status.textContent = tests.length + " vues contrôlées" + (compare ? " · " + review + " au-dessus du seuil de 15 %" : "");
+}
+run.onclick = () => audit().catch(e => {
+  status.className = "bad";
+  status.textContent = "Contrôle interrompu — " + e.message;
+}).finally(() => { run.disabled = false; });
+</script>
+</html>

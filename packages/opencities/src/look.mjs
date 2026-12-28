@@ -10,6 +10,9 @@ export function withLook(folder, place) {
   return { ...place, look };
 }
 
+/** Limit the one-meter grid before allocating it, including on builds that skip the checks. */
+export const validSkyHalf = (half) => Number.isInteger(half) && half > 0 && half <= 640;
+
 const HEX = /^#[0-9a-f]{6}$/i, color = (v) => typeof v === "string" && HEX.test(v), colors = (least) => (v) => Array.isArray(v) && v.length >= least && v.length <= 12 && v.every(color);
 const flag = (v) => typeof v === "boolean", number = (most) => (v) => Number.isFinite(v) && v >= 0 && v <= most;
 const NEEDS = { walls: [colors(6), "six or more colors"], roofs: [colors(3), "three or more colors"], ground: [color, "a color"], road: [color, "a color"], green: [color, "a color"] };

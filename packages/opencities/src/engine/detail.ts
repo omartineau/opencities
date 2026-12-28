@@ -12,7 +12,7 @@ import { treeFragment, treeShadowVertex, treeVertex } from "./shaders.ts";
 export type { Scenery } from "./scenery.ts";
 
 /** Where a place's photos and trees are, and half the width of each photo in meters. Null means the place has no photos. */
-export type Extras = { /** Pines and firs instead of trees with round crowns. */ conifers?: boolean; /** The place's center, when it has a `christmas.json`. */ christmas?: [lat: number, lon: number]; /** The place's center, when it has a `lights.json` for after dark. */ lights?: [lat: number, lon: number]; /** The days its trees flower, from place.json. */ blossoms?: Blossoms; /** The address of `hours.json`, where the opening hours of enough shops are known to light the streets with. */ hours?: string; /** Traffic drives on the left. */ left?: boolean; /** Tiny photos to show first, which opencities.dev makes for each place. */ first?: boolean; base: string; photos: [near: number, mid: number, far: number] | null; /** The middle of the near and the mid photo, in meters east and north of the center. */ spots?: { near?: [east: number, north: number]; mid?: [east: number, north: number] }; /** Where people look from on a map too wide for a phone to plant all of, as east and south. Without any, that is the center. */ focus?: [east: number, south: number][]; scenery?: Scenery };
+export type Extras = { /** Ground-level sky visibility in the city centre. */ skyView?: { url: string; half: number }; /** Pines and firs instead of trees with round crowns. */ conifers?: boolean; /** The place's center, when it has a `christmas.json`. */ christmas?: [lat: number, lon: number]; /** The place's center, when it has a `lights.json` for after dark. */ lights?: [lat: number, lon: number]; /** The days its trees flower, from place.json. */ blossoms?: Blossoms; /** The address of `hours.json`, where the opening hours of enough shops are known to light the streets with. */ hours?: string; /** Traffic drives on the left. */ left?: boolean; /** Tiny photos to show first, which opencities.dev makes for each place. */ first?: boolean; base: string; photos: [near: number, mid: number, far: number] | null; /** The middle of the near and the mid photo, in meters east and north of the center. */ spots?: { near?: [east: number, north: number]; mid?: [east: number, north: number] }; /** Where people look from on a map too wide for a phone to plant all of, as east and south. Without any, that is the center. */ focus?: [east: number, south: number][]; scenery?: Scenery };
 /** How far around the center shadows also fall on other buildings, in meters. */
 const SHADED = 1750;
 /** How far from the middle windows mirror the buildings across the street. */
@@ -302,13 +302,19 @@ const UNPACKS = () => {
   return typeof createImageBitmap === "function" && safari >= 17 && firefox >= 98;
 };
 
-export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, christmas, first, scenery, town = 1, open = 1e5 }: Extras & { town?: number; open?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: (vertexShader: string, geometry: THREE.BufferGeometry, uGrown: { value: number }) => THREE.Mesh) {
+export function buildDetail({ base, skyView, photos, spots, focus = [[0, 0]], conifers, christmas, first, scenery, town = 1, open = 1e5 }: Extras & { town?: number; open?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: (vertexShader: string, geometry: THREE.BufferGeometry, uGrown: { value: number }) => THREE.Mesh) {
   const blank = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
   blank.needsUpdate = true;
   const small = matchMedia("(pointer: coarse)").matches || innerWidth < 700;
   const ready = { value: 0 }, shaded = { value: 0 }, trees = { value: 0 };
   const uniforms: Uniforms = { uPhotoNear: { value: blank }, uPhotoMid: { value: blank }, uPhotoFar: { value: blank }, uPhoto: ready, uTown: { value: town }, uOpen: { value: open }, uWidth: { value: new THREE.Vector3(...(photos ?? [1, 2, 3])) }, uNearAt: { value: new THREE.Vector2(...(spots?.near ?? [0, 0])) }, uMidAt: { value: new THREE.Vector2(...(spots?.mid ?? [0, 0])) }, uSunMap: { value: blank }, uSunView: { value: new THREE.Matrix4() }, uShaded: shaded, ...(!small && { uTops: { value: blank }, uTopsAt: { value: new THREE.Vector4(0, 0, 1, 0) } }), ...(hilly && { uWideMap: { value: blank }, uWideView: { value: new THREE.Matrix4() } }) };
   const defines: Record<string, number> = { PHOTO: 1, ...(!small && { MIRROR: 1 }), ...(hilly && { HILLS: 1 }), ...(christmas && { FESTIVE: 1 }) };
+  if (skyView) {
+    defines.SKY_VIEW = 1;
+    uniforms.uSkyView = { value: blank };
+    uniforms.uSkyHalf = { value: skyView.half };
+    uniforms.uSkyAmount = { value: 0 };
+  }
   const cells = new Set<Cell>();
   /** What the shadows are drawn with. It is kept, because making it again waits for everything the graphics chip still has to do. */
   const plain = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), sending = sender(plain), owned: { dispose: () => void }[] = [blank, plain, sending];
@@ -471,6 +477,14 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     load(renderer: THREE.WebGLRenderer, done: () => void, rest: () => Promise<void>) {
       drawer = renderer;
       shade();
+      if (skyView) picture(skyView.url).then((t) => {
+        const bitmap = t.image;
+        if (typeof ImageBitmap === "function" && bitmap instanceof ImageBitmap) t.addEventListener("dispose", () => bitmap.close());
+        if (gone) return t.dispose();
+        owned.push(t);
+        uniforms.uSkyView.value = t;
+        done();
+      }, () => {}); // The normal lighting stays if the optional image is unavailable.
       if (streaming) { streaming.start(done); return; }
       const forest = fetch(`${base}/trees.bin`).then((r) => { if (!r.ok) throw new Error(`Trees: ${r.status}`); return r.arrayBuffer(); });
       const grow = async (list: ArrayBuffer) => {
@@ -496,6 +510,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
       else if (loaded) void Promise.all(photosFrom(renderer)).then(done, () => {});
     },
     settle(step: number) {
+      if (skyView && uniforms.uSkyView.value !== blank) uniforms.uSkyAmount.value += (1 - uniforms.uSkyAmount.value) * step;
       if (photos && loaded) ready.value += (1 - ready.value) * step;
       if (grown) trees.value += (1 - trees.value) * step;
     },

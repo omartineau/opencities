@@ -6,12 +6,15 @@ import { join } from "node:path";
 import { piecesOf } from "../../packages/opencities/src/builder/about.mjs";
 import { addSites } from "../../packages/opencities/src/builder/sites.mjs";
 import { placeLandmarks } from "../../packages/opencities/src/builder/tour.mjs";
+import { buildingGeometry } from "../../packages/opencities/src/engine/build.ts";
 import { applyEdits, flatten, howKnown, withoutBuildings } from "../../packages/opencities/src/engine/data.ts";
 import { smallOnes } from "../../packages/opencities/src/engine/heavy.ts";
 import { groundOf } from "../../packages/opencities/src/engine/hills.ts";
 import { tilesOf } from "../../packages/opencities/src/engine/house-roofs.ts";
+import { modelGeometry } from "../../packages/opencities/src/engine/models.ts";
 import { planLights } from "../../packages/opencities/src/engine/open-plan.ts";
 import { pack, packRows } from "../../packages/opencities/src/engine/pack.ts";
+import { partGeometry } from "../../packages/opencities/src/engine/parts.ts";
 import { zeroOf } from "../../packages/opencities/src/engine/sea.mjs";
 import { cut } from "../../packages/opencities/src/engine/squares.ts";
 import { lookOf } from "../../packages/opencities/src/engine/styles.ts";
@@ -20,6 +23,7 @@ import { STREAMED } from "../../packages/opencities/src/streamed.mjs";
 import { sizeOf } from "../../packages/opencities/src/weight.mjs";
 import { shopList } from "../src/lib/find.ts";
 import { shareDecks } from "./shared-decks.mjs";
+import { bakeSkylight } from "./skylight.mjs";
 
 const json = (f) => JSON.parse(readFileSync(f, "utf8"));
 const integrity = (data) => `sha256-${createHash("sha256").update(data).digest("base64")}`;
@@ -84,8 +88,13 @@ export async function makePlace({ id, folder, near, spans, touches, preview, sha
   // Every section of a very detailed building, for people who come close.
   }), ...[...details].map(([id, own]) => [id, JSON.stringify(own)]), ...later];
   for (const [name, text] of parts) hash.update(name).update(text);
+  // Only places that opt in get a metre-by-metre sky map of their centre.
+  const { skyHalf } = place;
+  const sky = skyHalf !== undefined && await bakeSkylight(drawn, rows, skyHalf, { sharp, groundOf, buildingGeometry, partGeometry, modelGeometry });
+  if (sky) hash.update("sky.webp").update(sky);
   // The folder is named after what is in it, so browsers can keep the files for good.
   const made = hash.digest("hex").slice(0, 12);
+  if (sky) files.set(`squares/${made}/sky.webp`, sky);
   for (const [name, text] of parts) files.set(`squares/${made}/${name}.json`, text);
   // Tiny photos to look at while the real ones load.
   if (place.photos) for (const n of ["near", "mid", "far"]) files.set(`${n}-first.webp`, await sharp(join(folder, `${n}-small.webp`)).resize(512).webp({ quality: 60 }).toBuffer());
@@ -96,11 +105,11 @@ export async function makePlace({ id, folder, near, spans, touches, preview, sha
   if (lights) files.set("hours.json", JSON.stringify(lights));
   // On the site, trees and photos still load whole. By tiles, Philadelphia lost its distant woods and sharp ground.
   const scenery = await makeScenery?.();
-  const squares = { made, spots, ...(!stream && { packed: true }), ...(stream && { stream, baseIntegrity: integrity(baseText), sceneIntegrity: integrity(scene), scenery }) };
+  const squares = { made, spots, ...(sky && { skyHalf }), ...(!stream && { packed: true }), ...(stream && { stream, baseIntegrity: integrity(baseText), sceneIntegrity: integrity(scene), scenery }) };
   const landmarks = placeLandmarks(place, drawn, existsSync(join(folder, "sights.json")) ? json(join(folder, "sights.json")).sights : {});
   // Only what the search needs: roaming still reads the whole street.json.
   if (existsSync(join(folder, "street.json"))) files.set("shops.json", JSON.stringify(shopList(json(join(folder, "street.json")).shops)));
-  files.set("place.json", JSON.stringify({ ...place, private: undefined, ...(existsSync(join(folder, "lights.json")) && { lit: true }), ...(existsSync(join(folder, "christmas.json")) && { merry: true }), ...(existsSync(join(folder, "interiors")) && { interiors: read("interiors").map(({ id, name, door, reach }) => ({ id, name, door, reach })) }), landmarks, squares, ...(existsSync(join(folder, "rails.json")) && { rails: true }), ...(existsSync(join(folder, "postboxes.json")) && { postboxes: true }), ...(existsSync(join(folder, "gardens.json")) && { gardens: true }), ...(existsSync(join(folder, "furniture.json")) && { furniture: true }), ...(existsSync(join(folder, "signs.json")) && { signs: true }), ...(lights && { clock: lights.zone }) }));
+  files.set("place.json", JSON.stringify({ ...place, skyHalf: undefined, private: undefined, ...(existsSync(join(folder, "lights.json")) && { lit: true }), ...(existsSync(join(folder, "christmas.json")) && { merry: true }), ...(existsSync(join(folder, "interiors")) && { interiors: read("interiors").map(({ id, name, door, reach }) => ({ id, name, door, reach })) }), landmarks, squares, ...(existsSync(join(folder, "rails.json")) && { rails: true }), ...(existsSync(join(folder, "postboxes.json")) && { postboxes: true }), ...(existsSync(join(folder, "gardens.json")) && { gardens: true }), ...(existsSync(join(folder, "furniture.json")) && { furniture: true }), ...(existsSync(join(folder, "signs.json")) && { signs: true }), ...(lights && { clock: lights.zone }) }));
   // The building panel downloads one small piece of what is known, and never the whole file.
   piecesOf(folder).forEach((p, i) => files.set(`about/${i}.json`, JSON.stringify(p)));
   // The viewer draws as many neighbors as fit into its memory limit, so it has to know their sizes before it loads them.

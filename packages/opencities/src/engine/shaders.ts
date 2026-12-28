@@ -667,8 +667,24 @@ const pitMask = /* glsl */ `
   }
   #endif`;
 
+// Ambient daylight falls off between buildings. Keep direct light, water
+// and lamps, and fade to the ordinary ground at the edge of the survey.
+const streetSky = /* glsl */ `
+  #ifdef SKY_VIEW
+  uniform sampler2D uSkyView;
+  uniform float uSkyHalf, uSkyAmount;
+  float skyLoss(vec3 at, float sun) {
+    vec2 p = vec2(at.x, -at.z) / uSkyHalf;
+    float blocked = 1.0 - texture2D(uSkyView, 0.5 + 0.5 * p).r;
+    float blend = 1.0 - smoothstep(0.86, 1.0, max(abs(p.x), abs(p.y)));
+    return 0.36 * blocked * blend * uSkyAmount * (1.0 - uNight) * (1.0 - 0.65 * sun);
+  }
+  #endif
+`;
+
 export const terrainFragment = /* glsl */ `
   ${fog}
+  ${streetSky}
   ${water}
   ${photo}
   ${sunlight}
@@ -813,7 +829,11 @@ export const terrainFragment = /* glsl */ `
     // Slopes that face the sun are brighter, which is what makes a hill look like one.
     float facing = dot(n, uSun) / uSun.y;
     c *= mix(1.0, clamp(facing, 0.45, 1.4), 0.55 * (1.0 - uStorm * 0.6));
-    c = mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - uStorm * 0.8) * (1.0 - reached(vPos, n))) * uGround;
+    float direct = reached(vPos, n);
+    c = mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - uStorm * 0.8) * (1.0 - direct)) * uGround;
+    #ifdef SKY_VIEW
+    c *= 1.0 - dry * skyLoss(vPos, direct * (1.0 - uStorm));
+    #endif
     float street = 1.0 - smoothstep(0.015, 0.05, distance(plain.rgb, uRoadColor));
     c = mix(mirrored(c, vPos, vDist), rained(c, street, n.y, vPos, vDist), dry);
     #ifndef COUNTRY
@@ -1334,6 +1354,7 @@ export const streetVertex = /* glsl */ `
 export const streetFragment = /* glsl */ `
   ${pitMask}
   ${fog}
+  ${streetSky}
   ${photo}
   ${sunlight}
   uniform float uWalk; uniform float uStorm;
@@ -1422,7 +1443,11 @@ export const streetFragment = /* glsl */ `
     // What soaks up water turns darker.
     c *= mix(1.0, uWalk > 0.5 ? 0.66 : 0.58, water.x) * mix(1.0, 0.8, water.y);
     #ifdef HILLS
-    c = mix(c, c * vec3(0.62, 0.64, 0.69), (1.0 - uStorm * 0.8) * (1.0 - reached(vPos, vec3(0.0, 1.0, 0.0))) * smoothstep(0.0, 0.3, uDark));
+    float direct = reached(vPos, vec3(0.0, 1.0, 0.0));
+    c = mix(c, c * vec3(0.62, 0.64, 0.69), (1.0 - uStorm * 0.8) * (1.0 - direct) * smoothstep(0.0, 0.3, uDark));
+    #ifdef SKY_VIEW
+    c *= 1.0 - skyLoss(vPos, direct * (1.0 - uStorm));
+    #endif
     #endif
     // Lamplight pools on the street after dark.
     c = c * uGround + c * uNight * vec3(0.62, 0.42, 0.22) * (0.6 + 0.4 * cos(along * 0.2417));

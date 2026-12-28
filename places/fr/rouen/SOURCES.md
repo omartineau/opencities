@@ -118,11 +118,10 @@ node --experimental-strip-types site/scripts/art/rouen-roofs.mjs
 node site/scripts/art/rouen-trees.mjs
 ```
 
-## Street edges, ordinary roofs, trees and daylight
+## Street edges, ordinary roofs and trees
 
-Checked on 2026-12-28. The [Open3DWorld method](https://github.com/Open3DWorld/methode) suggested checking separate sides of a street, fitting simple roof profiles, measuring the visible sky and comparing repeatable views.
+Checked on 2026-12-28. The [Open3DWorld method](https://github.com/Open3DWorld/methode) suggested checking separate sides of a street, fitting simple roof profiles and comparing repeatable views.
 
 - © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The local `road-facts.json` records which sides of the [lower road](https://www.openstreetmap.org/way/1323496724) and adjoining streets have sidewalks. Widths are estimates, reduced where parallel carriageways leave less room. The LiDAR ground grid interpolates the drop at the quay wall. Its vertical face is estimated 2.45 m towards the river from the upper break in the profile. The back edge and the two road levels stay in place.
 - The [surface](https://www.data.gouv.fr/datasets/mns-lidar-hd) and [bare ground](https://www.data.gouv.fr/datasets/mnt-lidar-hd) grids come from IGN LiDAR HD via Géoplateforme WMS at one metre in Lambert 93. For 127 single roofs the script replaces a typical mansard with a fitted gable. It leaves out known heights and contributed shapes. The colour is an estimate from the brighter interior pixels of the existing [IGN BD ORTHO](https://www.data.gouv.fr/datasets/bd-ortho-r) images, rounded to the map palette. Shadows, skylights and the survey dates can affect the result.
 - Tree heights use the same height grids and the infrared band of BD ORTHO (`ORTHOIMAGERY.ORTHOPHOTOS.IRC`). These are estimates of canopy height near existing tree positions. Where the ground or the crown is uncertain the original height stays. The scan does not identify individual trees. All three IGN datasets are under [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/).
-- `npm run prepare-data -w site` calculates the visible sky above the streets within a 1,280 m square centred on the cathedral. It projects the terrain and building meshes into a one-metre grid and checks 32 directions from one metre above the ground. The effect on daylight is an approximation. The generated WebP lives with the versioned map squares. Trees keep their own shadows.
